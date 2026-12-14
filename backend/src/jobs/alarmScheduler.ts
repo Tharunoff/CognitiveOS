@@ -1,20 +1,18 @@
 import cron from 'node-cron';
 import webpush from 'web-push';
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
-
-webpush.setVapidDetails(
-  process.env.VAPID_EMAIL!,
-  process.env.VAPID_PUBLIC_KEY!,
-  process.env.VAPID_PRIVATE_KEY!
-);
+import { prisma } from '../db';
 
 export function startAlarmScheduler() {
+  const { VAPID_EMAIL, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY } = process.env;
+  if (!VAPID_EMAIL || !VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) {
+    console.warn('[Alarm] Push reminders are off because the VAPID settings are missing.');
+    return;
+  }
+  webpush.setVapidDetails(VAPID_EMAIL, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+
   // Runs every minute
   cron.schedule('* * * * *', async () => {
     const now = new Date();
-    console.log(`[Alarm] Cron tick at ${now.toISOString()}`);
 
     try {
       const blocks = await prisma.timeBlock.findMany({
@@ -38,7 +36,6 @@ export function startAlarmScheduler() {
 
         const diffMs = reminderTime.getTime() - now.getTime();
 
-        console.log(`[Alarm] Inspecting "${block.title}" | scheduledFor: ${block.scheduledDate.toISOString()} | diffMs: ${diffMs}`);
 
         // Fire if we are at the reminder time, or ANY time past it (handles Render server sleeping/waking up late).
         // diffMs <= 90000 allows firing up to 90 seconds early to account for cron tick drift.
@@ -69,8 +66,9 @@ export function startAlarmScheduler() {
               console.log(`[Alarm] Push DELIVERED to endpoint: ${sub.endpoint.slice(0, 50)}...`);
             } catch (e: any) {
               console.error(`[Alarm] Push failed for endpoint ${sub.endpoint.slice(0, 50)}:`, e.message);
-              if (e.statusCode === 410) {
-                console.log(`[Alarm] Removing stale subscription (410 Gone)`);
+              // 403 means the device subscribed with an older VAPID key.
+              if ([403, 404, 410].includes(e.statusCode)) {
+                console.log(`[Alarm] Removing old subscription (${e.statusCode})`);
                 await prisma.pushSubscription.delete({ where: { endpoint: sub.endpoint } });
               }
             }

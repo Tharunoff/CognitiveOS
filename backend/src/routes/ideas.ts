@@ -1,10 +1,10 @@
 import express from 'express';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../db';
 import { authMiddleware } from '../middlewares/auth';
+import { ownsIdea, ownsSection } from '../middlewares/ownership';
 import { structureIdea, editIdeaWithAI, routeThought, detectConnections, detectContradictions, generatePreMortem, generateEditSummary, vaultChat } from '../services/ai';
 
 const router = express.Router();
-const prisma = new PrismaClient();
 
 // ─── Helper: Calculate decay score ────────────────────────
 function calculateDecay(lastVisited: Date | null, updatedAt: Date, priority: number): number {
@@ -22,6 +22,7 @@ function calculateDecay(lastVisited: Date | null, updatedAt: Date, priority: num
 router.post('/dump', authMiddleware, async (req, res) => {
     const userId = (req as any).user.id;
     const { text, type: manualType } = req.body;
+    if (typeof text !== 'string' || !text.trim()) return res.status(400).json({ error: 'Write something first.' });
     try {
         // Auto-route the thought
         const routing = await routeThought(text);
@@ -142,7 +143,7 @@ router.get('/', authMiddleware, async (req, res) => {
 });
 
 // ─── GET SINGLE IDEA (updates lastVisited) ────────────────
-router.get('/:id', authMiddleware, async (req, res) => {
+router.get('/:id', authMiddleware, ownsIdea, async (req, res) => {
     try {
         const idea = await prisma.idea.update({
             where: { id: req.params.id as string },
@@ -164,7 +165,7 @@ router.get('/:id', authMiddleware, async (req, res) => {
 });
 
 // ─── UPDATE SECTION ───────────────────────────────────────
-router.put('/sections/:id', authMiddleware, async (req, res) => {
+router.put('/sections/:id', authMiddleware, ownsSection, async (req, res) => {
     const { content } = req.body;
     try {
         const section = await prisma.ideaSection.update({
@@ -178,7 +179,7 @@ router.put('/sections/:id', authMiddleware, async (req, res) => {
 });
 
 // ─── AI EDIT ──────────────────────────────────────────────
-router.put('/:id/ai-edit', authMiddleware, async (req, res) => {
+router.put('/:id/ai-edit', authMiddleware, ownsIdea, async (req, res) => {
     const { instructions } = req.body;
     try {
         const idea = await prisma.idea.findUnique({
@@ -260,7 +261,7 @@ router.put('/:id/ai-edit', authMiddleware, async (req, res) => {
 });
 
 // ─── EDIT IDEA TITLE/PROBLEM ──────────────────────────────
-router.put('/:id', authMiddleware, async (req, res) => {
+router.put('/:id', authMiddleware, ownsIdea, async (req, res) => {
     const { title, problem } = req.body;
     try {
         const idea = await prisma.idea.update({
@@ -274,7 +275,7 @@ router.put('/:id', authMiddleware, async (req, res) => {
 });
 
 // ─── ARCHIVE IDEA ─────────────────────────────────────────
-router.put('/:id/archive', authMiddleware, async (req, res) => {
+router.put('/:id/archive', authMiddleware, ownsIdea, async (req, res) => {
     try {
         const idea = await prisma.idea.update({
             where: { id: req.params.id as string },
@@ -287,7 +288,7 @@ router.put('/:id/archive', authMiddleware, async (req, res) => {
 });
 
 // ─── DELETE IDEA ──────────────────────────────────────────
-router.delete('/:id', authMiddleware, async (req, res) => {
+router.delete('/:id', authMiddleware, ownsIdea, async (req, res) => {
     try {
         await prisma.idea.delete({ where: { id: req.params.id as string } });
         res.json({ msg: 'Idea deleted' });
@@ -297,7 +298,7 @@ router.delete('/:id', authMiddleware, async (req, res) => {
 });
 
 // ─── PRE-MORTEM ───────────────────────────────────────────
-router.get('/:id/premortem', authMiddleware, async (req, res) => {
+router.get('/:id/premortem', authMiddleware, ownsIdea, async (req, res) => {
     try {
         const idea = await prisma.idea.findUnique({
             where: { id: req.params.id as string },
@@ -313,7 +314,7 @@ router.get('/:id/premortem', authMiddleware, async (req, res) => {
 });
 
 // ─── CONTRADICTIONS ───────────────────────────────────────
-router.get('/:id/contradictions', authMiddleware, async (req, res) => {
+router.get('/:id/contradictions', authMiddleware, ownsIdea, async (req, res) => {
     const userId = (req as any).user.id;
     try {
         const idea = await prisma.idea.findUnique({

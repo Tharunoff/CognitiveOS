@@ -1,18 +1,17 @@
 'use client';
 import { useEffect } from 'react';
+import { useAppStore } from '@/store/useAppStore';
 import { registerPushNotifications } from '@/utils/pushNotifications';
 
 export default function PushReRegister() {
+  const isAuthenticated = useAppStore(s => s.isAuthenticated);
+
   useEffect(() => {
     let mounted = true;
     const handleRegister = async () => {
       try {
-        const token =
-          localStorage.getItem('token') ||
-          localStorage.getItem('authToken') ||
-          localStorage.getItem('accessToken') ||
-          sessionStorage.getItem('token') ||
-          '';
+        const token = localStorage.getItem('token');
+        if (!token) return; // only ask for notifications once signed in
         const apiUrl = process.env.NEXT_PUBLIC_API_URL!;
 
         // Step A: Fully unregister ALL service workers to clear stale push state
@@ -52,7 +51,7 @@ export default function PushReRegister() {
       mounted = false;
       clearTimeout(timer);
     };
-  }, []);
+  }, [isAuthenticated]);
 
   return null;
 }

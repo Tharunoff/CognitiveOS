@@ -20,6 +20,7 @@ model User {
   domains          Domain[]
   notes            Note[]
   PushSubscription PushSubscription[]
+  learningTopics   LearningTopic[]
 }
 
 model Idea {
@@ -106,7 +107,11 @@ model BlockLog {
 }
 
 model LearningTopic {
-  id              String @id @default(uuid())
+  id              String   @id @default(uuid())
+  // Empty only for topics saved before topics had owners. Those are shown to nobody.
+  userId          String?
+  user            User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt       DateTime @default(now())
   topic           String
   kidExplanation  String
   examAnswer      String

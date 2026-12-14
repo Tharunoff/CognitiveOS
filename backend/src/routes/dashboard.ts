@@ -1,11 +1,23 @@
 import express from 'express';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../db';
 import { authMiddleware } from '../middlewares/auth';
 import { generateMorningBrief, generateDailyQuote, detectPatterns, draftWeeklyMission } from '../services/ai';
 import { getCached, setCached, clearCached } from '../utils/dailyCache';
 
 const router = express.Router();
-const prisma = new PrismaClient();
+
+/** Adds up the length of each block, from times like "09:30". One decimal place. */
+export function sumHours(blocks: { startTime: string; endTime: string }[]): number {
+    const minutes = (time: string) => {
+        const [h, m] = time.split(':').map(Number);
+        return (h || 0) * 60 + (m || 0);
+    };
+    const total = blocks.reduce((sum, b) => {
+        const length = minutes(b.endTime) - minutes(b.startTime);
+        return sum + (length < 0 ? length + 24 * 60 : length); // past midnight
+    }, 0);
+    return Math.round(total / 6) / 10;
+}
 
 // ─── DAILY QUOTE ──────────────────────────────────────────
 router.get('/quote', authMiddleware, async (req, res) => {
@@ -26,7 +38,7 @@ router.get('/quote', authMiddleware, async (req, res) => {
     }
 });
 
-router.post('/quote/reset', async (req, res) => {
+router.post('/quote/reset', authMiddleware, async (req, res) => {
     await clearCached('daily_quote');
     res.json({ message: 'Quote cache cleared. Refresh dashboard to get new quote.' });
 });
@@ -38,8 +50,6 @@ router.get('/brief', authMiddleware, async (req, res) => {
         const cacheKey = `brief_${userId}`;
         const cached = await getCached(cacheKey);
         if (cached) return res.json(cached);
-
-        const todayStr = new Date().toLocaleDateString('en-US', { weekday: 'long' });
 
         const [todayBlocks, allIdeas, streak, completedBlocks] = await Promise.all([
             prisma.timeBlock.findMany({ where: { userId }, orderBy: { startTime: 'asc' } }),
@@ -64,7 +74,8 @@ router.get('/brief', authMiddleware, async (req, res) => {
             return daysSince <= 7;
         });
 
-        const totalDeepWorkHours = completedBlocks.length;
+        const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+        const totalDeepWorkHours = sumHours(completedBlocks.filter(b => b.scheduledDate.getTime() >= weekAgo));
 
         const brief = await generateMorningBrief({
             todayBlocks: todayBlocksFiltered,
@@ -147,10 +158,7 @@ router.post('/refresh/:key', authMiddleware, async (req, res) => {
     const { key } = req.params;
     try {
         const fullKey = `${key}_${userId}`;
-        const todayStr = new Date().toDateString();
-        await prisma.dailyCache.deleteMany({
-            where: { key: fullKey, date: todayStr }
-        });
+        await clearCached(fullKey);
         res.json({ success: true, message: `Cache for ${key} cleared` });
     } catch (err) {
         console.error(err);
@@ -280,7 +288,7 @@ router.post('/weekly-review', authMiddleware, async (req, res) => {
         if (decisions && Array.isArray(decisions)) {
             for (const d of decisions) {
                 if (d.action === 'archive' && d.ideaId) {
-                    await prisma.idea.update({ where: { id: d.ideaId }, data: { archived: true } });
+                    await prisma.idea.updateMany({ where: { id: d.ideaId, userId }, data: { archived: true } });
                 }
             }
         }

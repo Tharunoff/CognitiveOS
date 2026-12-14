@@ -1,9 +1,8 @@
 import express from 'express';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../db';
 import { authMiddleware } from '../middlewares/auth';
 
 const router = express.Router();
-const prisma = new PrismaClient();
 
 // GET /api/notes — get all normal notes, newest first
 router.get('/', authMiddleware, async (req, res) => {

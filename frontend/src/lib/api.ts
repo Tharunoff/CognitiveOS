@@ -28,6 +28,12 @@ export const apiFetch = async (endpoint: string, options: RequestInit = {}) => {
         });
         clearTimeout(timeout);
 
+        if (response.status === 401 && token) {
+            const { useAppStore } = await import('../store/useAppStore');
+            useAppStore.getState().logout();
+            throw new Error('Your session has ended. Please sign in again.');
+        }
+
         if (!response.ok) {
             const errorData = await response.json().catch(() => ({}));
             throw new Error(errorData.error || response.statusText || 'API Error');

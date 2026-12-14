@@ -1,9 +1,8 @@
 import express from 'express';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../db';
 import { authMiddleware } from '../middlewares/auth';
 
 const router = express.Router();
-const prisma = new PrismaClient();
 
 // GET /api/domains — get all domains for logged in user
 router.get('/', authMiddleware, async (req, res) => {

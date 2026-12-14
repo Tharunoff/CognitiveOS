@@ -1,5 +1,5 @@
-const SW_VERSION = '3.0.0'; // increment every time sw.js is updated
-const CACHE_NAME = 'cognitiveos-v3';
+const SW_VERSION = '4.0.0'; // increment every time sw.js is updated
+const CACHE_NAME = 'cognitiveos-v4';
 const OFFLINE_URLS = ['/', '/dump', '/ideas', '/learn', '/schedule'];
 
 console.log('[SW] Service worker version:', SW_VERSION);
@@ -31,6 +31,8 @@ self.addEventListener('activate', function(event) {
 // ── Fetch: network-first, fallback to cache ───────────────────────────────────
 self.addEventListener('fetch', function(event) {
   if (event.request.method !== 'GET') return;
+  // Never store API replies: they hold private data and would outlive a sign-out.
+  if (new URL(event.request.url).origin !== self.location.origin) return;
 
   event.respondWith(
     fetch(event.request)

@@ -1,55 +1,48 @@
 # CognitiveOS
 
-A personal cognitive management system that helps you capture thoughts, structure startup ideas, compress learning content, and manage weekly execution blocks using AI.
+A personal planner that uses AI to turn rough thoughts into something you can act on. Write down an idea, and it sorts it, structures it and links it to your other ideas.
 
-## Architecture
-- **Frontend**: Next.js 14 (App router), Tailwind CSS, Shadcn UI, Zustand State Management
-- **Backend**: Node.js, Express, Prisma ORM
-- **Database**: PostgreSQL
-- **AI Engine**: Google Gemini API (`@google/genai`)
+**Live:** https://cognitive-os-jet.vercel.app (the server sleeps when unused, so the first load can take up to a minute)
 
-## Prerequisites
-1. Node.js (v18+)
-2. PostgreSQL running locally or remotely
-3. Gemini API Key
+## What it does
 
-## Setup Instructions
+- **Brain dump:** type anything. It is filed as work or personal and broken into sections.
+- **Idea vault:** edit ideas by hand or with AI, see how they connect, and spot ones you have neglected. You can also ask what could make an idea fail.
+- **Learn:** get any topic explained four ways: simply, as an exam answer, as notes and step by step.
+- **Schedule and focus:** plan blocks on a calendar, work through them with a timer, and get push reminders.
+- **Notes and questions:** keep notes by subject, with optional AI clean-up.
+- **Daily brief:** today's focus, weekly mission, streak and patterns in what you write.
 
-### 1. Database Setup
-1. Create a PostgreSQL database called `cognitiveos`
-2. Open `backend/.env` and configure your `DATABASE_URL` (see `backend/.env.example`)
+## Built with
 
-### 2. Backend Setup
+Next.js 14, TypeScript, Tailwind CSS and Zustand on the front. Node.js, Express, Prisma and PostgreSQL on the back. Google Gemini for the AI. It installs as an app on phones and can send reminders.
+
+## Run it
+
+You need Node.js 20 or newer, a PostgreSQL database and a Gemini API key.
+
 ```bash
+# Backend, on http://localhost:5000
 cd backend
 npm install
-npx prisma generate
-npx prisma db push
-```
-*(In production, use `npx prisma migrate deploy`)*
-
-Start the backend API server:
-```bash
+cp .env.example .env      # then fill it in
+npm run db:push           # creates the tables
 npm run dev
-```
-It will run on `http://localhost:5000`.
 
-### 3. Frontend Setup
-Open `frontend/.env` and verify `NEXT_PUBLIC_API_URL` is pointing to `http://localhost:5000/api`.
-
-```bash
+# Frontend, on http://localhost:3000, in a second terminal
 cd frontend
 npm install
+cp .env.example .env.local
 npm run dev
 ```
-It will run on `http://localhost:3000`.
 
-## Production Deployment
-- **Frontend**: Connect the `frontend` directory to Vercel. Next.js handles API routing via the configured `.env` variable `NEXT_PUBLIC_API_URL` pointing to your deployed backend.
-- **Backend**: Deploy the `backend` folder to Render or Railway. Make sure to set `DATABASE_URL`, `GEMINI_API_KEY`, and `JWT_SECRET` in the environment variables. Use `npm start` (requires compiling via `npx tsc`).
+## Put it online
 
-## Features
-- **Brain Dump**: AI structures messy text into a Startup Idea JSON
-- **Idea Canvas**: Rich inline editing for AI-generated startup ideas
-- **Learning Compressor**: AI generates kids/exam/bullets/step-by-step explanations
-- **Focus Mode**: Weekly schedule execution with a timer, status logging, and HTML5 browser API notifications
+- **Backend (Render or similar):** set the values from `backend/.env.example`, build with `npm install && npm run build` and start with `npm start`. Run `npm run db:push` against the live database before deploying a version that changes `schema.prisma`.
+- **Frontend (Vercel):** use the `frontend` folder and set the values from `frontend/.env.example`.
+
+## Security
+
+- Every idea, block, note and study topic is checked against the signed-in user.
+- Passwords are hashed with bcrypt, and sign-in attempts are limited.
+- The server will not start with a missing or sample `JWT_SECRET`.

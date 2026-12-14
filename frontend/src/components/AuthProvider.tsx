@@ -13,13 +13,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     useEffect(() => {
         checkSession();
         setMounted(true);
+    }, [checkSession]);
+
+    // Runs only after the saved sign-in has loaded, so a refresh stays on the same page.
+    useEffect(() => {
+        if (!mounted) return;
         if (!isAuthenticated && pathname !== '/login') {
             router.push('/login');
         }
         if (isAuthenticated && pathname === '/login') {
             router.push('/');
         }
-    }, [isAuthenticated, pathname, router, checkSession]);
+    }, [mounted, isAuthenticated, pathname, router]);
 
     if (!mounted) return null;
 

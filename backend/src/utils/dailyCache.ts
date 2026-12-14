@@ -1,5 +1,4 @@
-import { PrismaClient } from '@prisma/client';
-const prisma = new PrismaClient();
+import { prisma } from '../db';
 
 export function getTodayKey(): string {
   const now = new Date();

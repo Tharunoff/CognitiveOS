@@ -1,9 +1,9 @@
 import express from 'express';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../db';
 import { authMiddleware } from '../middlewares/auth';
+import { ownsBlock } from '../middlewares/ownership';
 
 const router = express.Router();
-const prisma = new PrismaClient();
 
 // Get all blocks
 router.get('/', authMiddleware, async (req, res) => {
@@ -57,7 +57,7 @@ router.post('/', authMiddleware, async (req, res) => {
 });
 
 // Log a block (Focus mode complete)
-router.post('/:id/log', authMiddleware, async (req, res) => {
+router.post('/:id/log', authMiddleware, ownsBlock, async (req, res) => {
     const { output } = req.body;
     try {
         const blockLog = await prisma.blockLog.create({
@@ -78,7 +78,7 @@ router.post('/:id/log', authMiddleware, async (req, res) => {
 });
 
 // Edit a block
-router.put('/:id', authMiddleware, async (req, res) => {
+router.put('/:id', authMiddleware, ownsBlock, async (req, res) => {
     const { title, description, scheduledDate, day, startTime, endTime, reminderTime, reminderMinutes } = req.body;
     
     // Explicitly parse reminderMinutes
@@ -103,30 +103,8 @@ router.put('/:id', authMiddleware, async (req, res) => {
     }
 });
 
-// TEMPORARY — one-time cleanup: delete blocks saved at midnight (the broken ones)
-// Call once via: DELETE /api/blocks/cleanup/midnight-blocks (with auth header)
-// Then remove this endpoint.
-router.delete('/cleanup/midnight-blocks', authMiddleware, async (req, res) => {
-    const userId = (req as any).user.id;
-    try {
-        const deleted = await prisma.timeBlock.deleteMany({
-            where: {
-                userId,
-                scheduledDate: {
-                    lte: new Date('2026-12-31T00:01:00.000Z'),
-                },
-                reminded: false,
-            },
-        });
-        res.json({ deleted: deleted.count });
-    } catch (err) {
-        console.error('[Blocks] Cleanup error:', err);
-        res.status(500).json({ error: 'Server error' });
-    }
-});
-
 // Delete a block
-router.delete('/:id', authMiddleware, async (req, res) => {
+router.delete('/:id', authMiddleware, ownsBlock, async (req, res) => {
     try {
         await prisma.timeBlock.delete({
             where: { id: req.params.id as string }

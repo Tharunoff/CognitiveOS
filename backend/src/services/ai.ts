@@ -1,35 +1,10 @@
-import { GoogleGenAI } from '@google/genai';
-import dotenv from 'dotenv';
-import { getGeminiKey } from '../utils/geminiKeyRotator';
 import { getTodayKey } from '../utils/dailyCache';
-dotenv.config();
+import { generate } from './gemini';
 
 async function callAI(prompt: string): Promise<any> {
-  let apiKey: string;
-
-  try {
-    apiKey = await getGeminiKey();
-  } catch (e) {
-    // Fallback to original single key if rotator fails
-    const fallback = process.env.GEMINI_API_KEY;
-    if (!fallback) throw new Error('No Gemini API key available.');
-    apiKey = fallback;
-  }
-
-  const ai = new GoogleGenAI({ apiKey });
-  const response = await ai.models.generateContent({
-    model: 'gemini-2.5-flash',
-    contents: prompt,
-    config: { responseMimeType: "application/json" }
-  });
-  if (response.text) {
-    let cleanText = response.text.trim();
-    if (cleanText.startsWith('```json')) cleanText = cleanText.replace(/^```json\s*/i, '');
-    else if (cleanText.startsWith('```')) cleanText = cleanText.replace(/^```\s*/, '');
-    if (cleanText.endsWith('```')) cleanText = cleanText.replace(/\s*```$/, '');
-    return JSON.parse(cleanText);
-  }
-  return null;
+  const text = await generate(prompt, { json: true });
+  if (!text) return null;
+  return JSON.parse(text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, ''));
 }
 
 // ─── AUTO ROUTING ─────────────────────────────────────────
@@ -256,7 +231,7 @@ Ideas (${ideas.length} total):
 ${ideas.slice(0, 30).map(i => `- "${i.title}" (${i.type}) created ${i.createdAt} — "${i.problem}"`).join('\n')}
 
 Completed blocks (${blocks.length} total):
-${blocks.slice(0, 20).map(b => `- "${b.title}" on ${b.day}`).join('\n')}
+${blocks.slice(0, 20).map(b => `- "${b.title}" on ${new Date(b.scheduledDate).toDateString()}`).join('\n')}
 
 Return JSON:
 {
@@ -347,19 +322,17 @@ Return JSON:
 
 // ─── DAILY QUOTE ──────────────────────────────────────────
 export async function generateDailyQuote() {
-  const quotePrompt = `Generate a unique motivational business quote for today's date: ${getTodayKey()}.
+  const quotePrompt = `Write one short, original thought about building things, focus or learning. Today's date: ${getTodayKey()}.
 
 Rules:
-- Must be from a real named business leader or entrepreneur only
-- Never use anonymous proverbs, Chinese proverbs, or unknown authors
-- Choose from: Steve Jobs, Elon Musk, Naval Ravikant, Jeff Bezos, Warren Buffett, Charlie Munger, Paul Graham, Peter Thiel, Sara Blakely, Reid Hoffman, Sam Altman, Marc Andreessen, Patrick Collison, Jensen Huang, Oprah Winfrey, Howard Schultz
-- Never repeat a quote used recently
+- Write it yourself. Do not quote or imitate a real person.
+- Under 25 words, plain language, no clichés.
 
-Return only this exact JSON format with no markdown or extra text:
+Return only this JSON:
 {
-  "quote": "the quote text here",
-  "author": "First Last",
-  "meaning": "1-2 sentence business lesson explanation"
+  "quote": "the thought",
+  "author": "CognitiveOS",
+  "meaning": "1-2 sentences on how to use it today"
 }`;
   try {
     return await callAI(quotePrompt);
